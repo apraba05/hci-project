@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYNESTHESIA OS v0.1</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=IM+Fell+English:ital@1&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --amber:#ffb347;--amber-dim:#c87020;--amber-bright:#ffd080;
+  --green:#39ff14;--dark:#080800;--darker:#030300;--mid:#1a1500;
+  --mono:'Share Tech Mono',monospace;--vt:'VT323',monospace;
+  --poetry:'IM Fell English',serif;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--darker);
+  font-family:var(--mono);color:var(--amber);user-select:none;cursor:default;}
+
+/* ── DESKTOP ── */
+#desktop{position:relative;width:100%;height:100%;
+  background:radial-gradient(ellipse at center,#130f00 0%,#080700 55%,#000000 100%);}
+
+/* SCANLINES */
+#desktop::before{content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,
+    rgba(0,0,0,0.18) 2px,rgba(0,0,0,0.18) 4px);
+  pointer-events:none;z-index:9000;}
+
+/* VIGNETTE */
+#desktop::after{content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,0.88) 100%);
+  pointer-events:none;z-index:9001;}
+
+/* FILM GRAIN */
+#grain{position:fixed;inset:0;pointer-events:none;z-index:9002;opacity:0.045;}
+
+/* ── WINDOWS ── */
+.os-window{position:absolute;background:rgba(10,8,0,0.96);
+  border:1px solid var(--amber-dim);
+  box-shadow:0 0 24px rgba(255,160,0,0.07),inset 0 0 40px rgba(0,0,0,0.6);
+  min-width:180px;}
+.os-window.locked{border-color:var(--green);
+  box-shadow:0 0 16px rgba(57,255,20,0.18);}
+
+.wt{background:rgba(70,44,0,0.85);border-bottom:1px solid var(--amber-dim);
+  padding:4px 8px;cursor:move;display:flex;align-items:center;
+  justify-content:space-between;font-family:var(--vt);font-size:17px;
+  color:var(--amber-bright);letter-spacing:.08em;}
+.os-window.locked .wt{background:rgba(0,35,0,0.85);border-bottom-color:var(--green);
+  color:#90ff70;}
+.wt-title{text-shadow:0 0 8px rgba(255,180,0,0.4);}
+.wb{padding:10px;}
+
+/* ── THERMOMETER ── */
+#thermo-win{left:36px;top:54px;width:170px;}
+#thermo-inner{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px;}
+#thermo-label{font-family:var(--vt);font-size:20px;color:var(--amber-bright);
+  text-align:center;text-shadow:0 0 10px rgba(255,180,0,0.55);min-height:26px;}
+#thermo-svg{cursor:ns-resize;display:block;}
+#heat-pct{font-size:12px;color:var(--amber-dim);text-align:center;}
+
+/* ── VAULT ── */
+#vault-win{left:248px;top:54px;width:285px;}
+#vault-hint{font-size:10px;color:var(--amber-dim);text-align:center;
+  padding:0 0 6px;opacity:.65;font-style:italic;}
+.vault-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+.fi{display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:4px;border:1px solid transparent;transition:border-color .3s;
+  cursor:crosshair;}
+.fi:hover{border-color:rgba(255,180,0,.25);}
+.fi-icon{font-size:26px;line-height:1;
+  filter:drop-shadow(0 0 3px rgba(255,180,0,.25));
+  transition:opacity .6s,filter .6s;}
+.fi-name{font-size:8px;color:var(--amber-dim);text-align:center;word-break:break-all;}
+.fi.erasing .fi-icon{filter:blur(2px) drop-shadow(0 0 10px rgba(255,80,0,.7));}
+.fi.erased{opacity:0;pointer-events:none;transition:opacity .8s;}
+#vault-canvas{position:absolute;top:0;left:0;pointer-events:none;}
+.vault-wb{padding:10px;position:relative;}
+
+/* ── CLOCK ── */
+#clock-win{right:36px;top:54px;width:270px;}
+#clock-poetry{font-family:var(--poetry);font-style:italic;font-size:17px;
+  color:var(--amber-bright);line-height:1.55;
+  text-shadow:0 0 14px rgba(255,180,0,0.38);min-height:58px;
+  transition:opacity 1.2s;}
+#clock-date{font-size:10px;color:var(--amber-dim);margin-top:8px;
+  letter-spacing:.18em;}
+
+/* ── BREATH ── */
+#breath-win{left:36px;bottom:72px;width:310px;}
+#breath-display{min-height:56px;border:1px solid var(--amber-dim);
+  background:rgba(0,0,0,0.55);padding:6px 8px;
+  font-family:var(--vt);font-size:30px;color:var(--amber-bright);
+  letter-spacing:.25em;word-break:break-all;line-height:1.35;
+  text-shadow:0 0 8px rgba(255,180,0,.45);}
+#breath-meter{margin-top:6px;height:5px;background:rgba(255,180,0,.08);
+  border:1px solid var(--amber-dim);overflow:hidden;}
+#breath-fill{height:100%;background:var(--amber);width:0%;
+  transition:width .04s linear;box-shadow:0 0 6px var(--amber);}
+#breath-legend{margin-top:7px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;}
+.gl{text-align:center;font-size:8px;color:var(--amber-dim);line-height:1.4;}
+.gl-sym{font-family:var(--vt);font-size:20px;color:var(--amber);display:block;}
+#breath-hint{font-size:9px;color:var(--amber-dim);text-align:center;
+  margin-top:5px;opacity:.6;}
+
+/* ── GRAVITY WINDOWS ── */
+.gw{width:195px;height:135px;}
+#grav-a{right:275px;top:290px;}
+#grav-b{right:48px;top:290px;}
+.gw-body{padding:8px;height:calc(100% - 28px);display:flex;
+  flex-direction:column;justify-content:center;align-items:center;gap:5px;}
+.gw-sym{font-family:var(--vt);font-size:30px;
+  text-shadow:0 0 10px rgba(255,180,0,.4);}
+.gw-sub{font-size:9px;color:var(--amber-dim);text-align:center;}
+.gw-status{font-size:9px;color:var(--amber-dim);}
+
+/* ── INTRUSIVE THOUGHTS ── */
+.thought{position:fixed;color:rgba(255,180,0,.3);font-family:var(--vt);
+  font-size:15px;white-space:nowrap;z-index:800;pointer-events:all;
+  text-shadow:0 0 5px rgba(255,180,0,.15);}
+.thought:hover{color:rgba(255,180,0,.75);}
+.thought.gone{transition:opacity 1.2s;opacity:0;}
+
+/* ── POWER BUTTON ── */
+#power-btn{position:fixed;top:14px;right:14px;width:34px;height:34px;
+  border:1.5px solid var(--amber-dim);border-radius:50%;background:transparent;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:var(--amber-dim);font-size:17px;z-index:1000;transition:all .3s;}
+#power-btn:hover{border-color:var(--amber-bright);color:var(--amber-bright);
+  box-shadow:0 0 14px rgba(255,180,0,.4);}
+
+/* ── SHUTDOWN ── */
+#sdover{position:fixed;inset:0;background:transparent;z-index:9990;
+  pointer-events:none;display:none;}
+#sdot{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:3px;height:3px;background:#fff;border-radius:50%;opacity:0;
+  z-index:9999;display:none;}
+
+/* ── OS LOGO ── */
+#os-logo{position:fixed;top:15px;left:15px;font-family:var(--vt);font-size:20px;
+  color:var(--amber-dim);letter-spacing:.1em;z-index:1000;
+  text-shadow:0 0 10px rgba(255,180,0,.25);
+  animation:pulse 4s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:.7}50%{opacity:1}}
+
+/* ── STATUS BAR ── */
+#sbar{position:fixed;bottom:0;left:0;right:0;height:26px;
+  background:rgba(16,12,0,.97);border-top:1px solid rgba(200,112,32,.4);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 12px;z-index:10000;font-family:var(--mono);font-size:10px;
+  color:var(--amber-dim);}
+#sbar .sl{letter-spacing:.08em;}
+#sbar .sr{display:flex;gap:18px;opacity:.75;}
+#sb-time{color:var(--amber);}
+
+/* FLICKER */
+@keyframes flicker{0%,100%{opacity:1}92%{opacity:.97}94%{opacity:.85}96%{opacity:.98}}
+body{animation:flicker 8s infinite;}
+</style>
+</head>
+<body>
+<canvas id="grain"></canvas>
+<div id="desktop">
+
+  <div id="os-logo">SYNESTHESIA OS</div>
+  <button id="power-btn" title="Initiate Farewell Ceremony">⏻</button>
+
+  <!-- 1 · THERMAL AUDIO -->
+  <div class="os-window" id="thermo-win">
+    <div class="wt" data-wid="thermo-win"><span class="wt-title">THERMAL AUDIO CTRL</span></div>
+    <div class="wb">
+      <div id="thermo-inner">
+        <div id="thermo-label">lukewarm</div>
+        <svg id="thermo-svg" width="64" height="196" viewBox="0 0 64 196">
+          <defs>
+            <linearGradient id="tube-bg" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="rgba(255,180,0,0.04)"/>
+              <stop offset="100%" stop-color="rgba(255,180,0,0.12)"/>
+            </linearGradient>
+          </defs>
+          <!-- tube outline -->
+          <rect x="27" y="18" width="10" height="138" rx="5"
+            fill="url(#tube-bg)" stroke="#7a4010" stroke-width="1"/>
+          <!-- mercury fill -->
+          <rect id="merc-fill" x="28.5" y="88" width="7" height="68" rx="3.5" fill="#e05010"/>
+          <!-- bulb outline -->
+          <circle cx="32" cy="166" r="16" fill="rgba(255,60,0,.08)" stroke="#7a4010" stroke-width="1"/>
+          <!-- mercury bulb -->
+          <circle id="merc-bulb" cx="32" cy="166" r="13" fill="#e05010"/>
+          <!-- ticks & labels -->
+          <line x1="37" y1="26"  x2="46" y2="26"  stroke="#7a4010" stroke-width="1"/>
+          <line x1="37" y1="57"  x2="43" y2="57"  stroke="#7a4010" stroke-width=".6"/>
+          <line x1="37" y1="88"  x2="46" y2="88"  stroke="#7a4010" stroke-width="1"/>
+          <line x1="37" y1="119" x2="43" y2="119" stroke="#7a4010" stroke-width=".6"/>
+          <line x1="37" y1="150" x2="46" y2="150" stroke="#7a4010" stroke-width="1"/>
+          <text x="48" y="29"  fill="#7a4010" font-size="7.5" font-family="Share Tech Mono">HOT</text>
+          <text x="48" y="91"  fill="#7a4010" font-size="7.5" font-family="Share Tech Mono">MID</text>
+          <text x="48" y="153" fill="#7a4010" font-size="7.5" font-family="Share Tech Mono">ICE</text>
+        </svg>
+        <div id="heat-pct">HEAT: <span id="heat-v">45</span>%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 · MEMORY VAULT -->
+  <div class="os-window" id="vault-win">
+    <div class="wt" data-wid="vault-win"><span class="wt-title">MEMORY VAULT</span></div>
+    <div class="vault-wb">
+      <div id="vault-hint">spiral inward · draw the erasure ritual</div>
+      <div class="vault-grid" id="vault-grid"></div>
+      <canvas id="vault-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- 3 · EMOTIONAL CLOCK -->
+  <div class="os-window" id="clock-win">
+    <div class="wt" data-wid="clock-win"><span class="wt-title">CHRONO-EMPATHY MODULE</span></div>
+    <div class="wb">
+      <div id="clock-poetry"></div>
+      <div id="clock-date"></div>
+    </div>
+  </div>
+
+  <!-- 4 · BREATH FIELD -->
+  <div class="os-window" id="breath-win">
+    <div class="wt" data-wid="breath-win"><span class="wt-title">PNEUMATIC SCRIPTORIUM</span></div>
+    <div class="wb">
+      <div id="breath-display"></div>
+      <div id="breath-meter"><div id="breath-fill"></div></div>
+      <div id="breath-legend"></div>
+      <div id="breath-hint">hold SPACE · release · breathe a glyph into being · backspace to erase</div>
+    </div>
+  </div>
+
+  <!-- 5a · GRAVITY A -->
+  <div class="os-window gw" id="grav-a">
+    <div class="wt" data-wid="grav-a"><span class="wt-title">MASS OBJECT α</span></div>
+    <div class="gw-body">
+      <div class="gw-sym">⦿</div>
+      <div class="gw-sub">approach the gap · feel the force</div>
+      <div class="gw-status" id="gs-a">drifting</div>
+    </div>
+  </div>
+
+  <!-- 5b · GRAVITY B -->
+  <div class="os-window gw" id="grav-b">
+    <div class="wt" data-wid="grav-b"><span class="wt-title">MASS OBJECT β</span></div>
+    <div class="gw-body">
+      <div class="gw-sym">◎</div>
+      <div class="gw-sub">double-click to lock orbit</div>
+      <div class="gw-status" id="gs-b">drifting</div>
+    </div>
+  </div>
+
+</div>
+
+<div id="sdover"></div>
+<div id="sdot"></div>
+
+<div id="sbar">
+  <div class="sl">SYNESTHESIA OS v0.1 · Built by Ashan Prapaharan [251341572] &amp; Sai Srinivas Vankadari [251359451]</div>
+  <div class="sr">
+    <span>HEAT: <span id="sb-heat">45%</span></span>
+    <span id="sb-time">--:--</span>
+    <span>BREATH: ACTIVE</span>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ══════════════════════════════════════════════════
+   FILM GRAIN
+══════════════════════════════════════════════════ */
+(function(){
+  const c=document.getElementById('grain'),x=c.getContext('2d');
+  function rsz(){c.width=innerWidth;c.height=innerHeight;}
+  rsz();addEventListener('resize',rsz);
+  function draw(){
+    const w=c.width,h=c.height,d=x.createImageData(w,h),b=d.data;
+    for(let i=0;i<b.length;i+=4){
+      const v=Math.random()*255|0;
+      b[i]=v;b[i+1]=v*0.75|0;b[i+2]=0;b[i+3]=Math.random()*45|0;
+    }
+    x.putImageData(d,0,0);
+  }
+  setInterval(draw,75);
+})();
+
+/* ══════════════════════════════════════════════════
+   WINDOW DRAG
+══════════════════════════════════════════════════ */
+(function(){
+  let drag=null,ox=0,oy=0;
+  document.querySelectorAll('.wt').forEach(bar=>{
+    bar.addEventListener('mousedown',e=>{
+      const win=bar.closest('.os-window');
+      if(!win||win.classList.contains('locked'))return;
+      drag=win;
+      const r=win.getBoundingClientRect();
+      ox=e.clientX-r.left;oy=e.clientY-r.top;
+      win.style.zIndex=200;e.preventDefault();
+    });
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!drag)return;
+    drag.style.left=(e.clientX-ox)+'px';
+    drag.style.top=(e.clientY-oy)+'px';
+    drag.style.right='auto';drag.style.bottom='auto';
+  });
+  document.addEventListener('mouseup',()=>{
+    if(drag){drag.style.zIndex='';drag=null;}
+  });
+})();
+
+/* ══════════════════════════════════════════════════
+   1. THERMOMETER VOLUME
+══════════════════════════════════════════════════ */
+(function(){
+  const svg=document.getElementById('thermo-svg');
+  const mf=document.getElementById('merc-fill');
+  const mb=document.getElementById('merc-bulb');
+  const lbl=document.getElementById('thermo-label');
+  const hv=document.getElementById('heat-v');
+  const sbh=document.getElementById('sb-heat');
+
+  const words=[
+    [0,6,'absolute zero'],[6,14,'cryogenic'],[14,22,'glacial'],
+    [22,32,'frigid'],[32,43,'cool'],[43,55,'lukewarm'],
+    [55,65,'warm'],[65,74,'heated'],[74,83,'feverish'],
+    [83,92,'scalding'],[92,99,'incandescent'],[99,101,'plasma-hot']
+  ];
+  function word(p){for(const[lo,hi,w]of words)if(p>=lo&&p<hi)return w;return 'tepid';}
+
+  // tube: y=22 (top) to y=156 (bottom), h=134
+  const TH=22,TL=156,TRANGE=TL-TH;
+  let vol=45,dragging=false;
+
+  function setVol(p){
+    vol=Math.max(0,Math.min(100,p));
+    const fh=(vol/100)*TRANGE;
+    const fy=TL-fh;
+    mf.setAttribute('y',fy);
+    mf.setAttribute('height',fh+18);
+    const r=80+vol*1.75|0, g=30+vol*0.4|0, b=vol<20?120-vol*4|0:0;
+    const col=`rgb(${r},${g},${b})`;
+    mf.setAttribute('fill',col);mb.setAttribute('fill',col);
+    lbl.textContent=word(vol);
+    hv.textContent=vol|0;sbh.textContent=(vol|0)+'%';
+  }
+  setVol(45);
+
+  function upd(e){
+    const r=svg.getBoundingClientRect();
+    const y=e.clientY-r.top;
+    const p=100-((y-TH)/TRANGE)*100;
+    setVol(p);
+  }
+  svg.addEventListener('mousedown',e=>{dragging=true;upd(e);e.preventDefault();});
+  document.addEventListener('mousemove',e=>{if(dragging)upd(e);});
+  document.addEventListener('mouseup',()=>{dragging=false;});
+})();
+
+/* ══════════════════════════════════════════════════
+   2. MEMORY VAULT (SPIRAL ERASURE)
+══════════════════════════════════════════════════ */
+(function(){
+  const FILES=[
+    {n:'SORROW.dat',i:'📂'},{n:'REGRET.log',i:'📄'},
+    {n:'HOPE.sys',i:'💾'},{n:'FIRST.mem',i:'🗂️'},
+    {n:'DREAM.tmp',i:'📋'},{n:'DOUBT.exe',i:'⚙️'},
+    {n:'JOY.bak',i:'📦'},{n:'LOSS.arc',i:'🗃️'},
+  ];
+  const grid=document.getElementById('vault-grid');
+  const vwin=document.getElementById('vault-win');
+  const canvas=document.getElementById('vault-canvas');
+  const ctx=canvas.getContext('2d');
+
+  FILES.forEach((f,i)=>{
+    const el=document.createElement('div');
+    el.className='fi';el.dataset.i=i;
+    el.innerHTML=`<div class="fi-icon">${f.i}</div><div class="fi-name">${f.n}</div>`;
+    grid.appendChild(el);
+  });
+
+  function sizeCanvas(){
+    const b=vwin.querySelector('.vault-wb');
+    canvas.width=b.offsetWidth;canvas.height=b.offsetHeight;
+  }
+  sizeCanvas();
+
+  let active=null,trail=[],activeEl=null;
+
+  function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+
+  function spiralScore(pts){
+    if(pts.length<18)return 0;
+    const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length;
+    const cy=pts.reduce((s,p)=>s+p.y,0)/pts.length;
+    const angles=pts.map(p=>Math.atan2(p.y-cy,p.x-cx));
+    const radii=pts.map(p=>dist(p,{x:cx,y:cy}));
+    let total=0;
+    for(let i=1;i<angles.length;i++){
+      let da=angles[i]-angles[i-1];
+      if(da>Math.PI)da-=2*Math.PI;
+      if(da<-Math.PI)da+=2*Math.PI;
+      total+=da;
+    }
+    const r0=radii.slice(0,5).reduce((s,r)=>s+r,0)/5;
+    const r1=radii.slice(-5).reduce((s,r)=>s+r,0)/5;
+    const inward=r1<r0*0.85;
+    const rots=Math.abs(total)/(2*Math.PI);
+    return(inward&&rots>0.75)?Math.min(rots/1.8,1):0;
+  }
+
+  vwin.addEventListener('mousedown',e=>{
+    const fi=e.target.closest('.fi');
+    if(!fi||fi.classList.contains('erased'))return;
+    active=parseInt(fi.dataset.i);activeEl=fi;trail=[];
+    const b=vwin.querySelector('.vault-wb');
+    const br=b.getBoundingClientRect();
+    trail.push({x:e.clientX-br.left,y:e.clientY-br.top});
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove',e=>{
+    if(active===null)return;
+    const b=vwin.querySelector('.vault-wb');
+    const br=b.getBoundingClientRect();
+    trail.push({x:e.clientX-br.left,y:e.clientY-br.top});
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(trail.length>1){
+      ctx.beginPath();ctx.moveTo(trail[0].x,trail[0].y);
+      for(let i=1;i<trail.length;i++)ctx.lineTo(trail[i].x,trail[i].y);
+      ctx.strokeStyle='rgba(255,100,0,.55)';ctx.lineWidth=1.5;ctx.stroke();
+    }
+    const sc=spiralScore(trail);
+    if(sc>0&&activeEl){
+      activeEl.classList.add('erasing');
+      activeEl.style.opacity=String(1-sc*0.65);
+    }
+  });
+
+  document.addEventListener('mouseup',()=>{
+    if(active===null)return;
+    const sc=spiralScore(trail);
+    if(sc>=0.75&&activeEl){
+      activeEl.classList.add('erased');activeEl.classList.remove('erasing');
+    } else if(activeEl){
+      activeEl.classList.remove('erasing');activeEl.style.opacity='';
+    }
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    active=null;activeEl=null;trail=[];
+  });
+})();
+
+/* ══════════════════════════════════════════════════
+   3. EMOTIONAL CLOCK
+══════════════════════════════════════════════════ */
+(function(){
+  const pEl=document.getElementById('clock-poetry');
+  const dEl=document.getElementById('clock-date');
+  const sbT=document.getElementById('sb-time');
+
+  const TABLE=[
+    [0,1,'the hollow hour · all clocks are lying'],
+    [1,2,'the hour of doubt disguised as sleep'],
+    [2,3,'wolf hour · when logic dissolves itself'],
+    [3,4,'the deepest dark before the forgetting'],
+    [4,5,'the hour memory quietly rewrites itself'],
+    [5,6,'pre-dawn static · the world rebooting'],
+    [6,7,'the body remembers before the mind wakes'],
+    [7,8,'ritual of kettle and unread messages'],
+    [8,9,'the long commute into becoming'],
+    [9,10,'productive anxiety approaches its zenith'],
+    [10,11,'mid-morning suspension of disbelief'],
+    [11,12,'the liminal hour before hunger arrives'],
+    [12,13,'solar zenith · decisions made here feel final'],
+    [13,14,'post-meridiem heaviness · gravity wins'],
+    [14,15,'the long amber afternoon'],
+    [15,16,'three o\'clock existential reckoning'],
+    [16,17,'the hour without a name'],
+    [17,18,'late-afternoon dread'],
+    [18,19,'the light changes · so does everything else'],
+    [19,20,'golden hour for those who still notice'],
+    [20,21,'the quiet and unhurried return'],
+    [21,22,'reflective amber · something cooling on the stove'],
+    [22,23,'the small sadness before sleep'],
+    [23,24,'the threshold · midnight is approaching again'],
+  ];
+  const DAYS=['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+  function poetryFor(h){
+    for(const[lo,hi,t]of TABLE)if(h>=lo&&h<hi)return t;
+    return 'the unnamed hour';
+  }
+
+  function tick(){
+    const n=new Date(),h=n.getHours(),m=n.getMinutes();
+    pEl.style.opacity=0;
+    setTimeout(()=>{
+      pEl.textContent=poetryFor(h);
+      pEl.style.transition='opacity 1.8s';pEl.style.opacity=1;
+    },350);
+    dEl.textContent=`${DAYS[n.getDay()]} · ${MON[n.getMonth()]} ${n.getDate()} · CYCLE ${n.getFullYear()}`;
+    sbT.textContent=`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+  }
+  tick();setInterval(tick,60000);
+})();
+
+/* ══════════════════════════════════════════════════
+   4. BREATH FIELD
+══════════════════════════════════════════════════ */
+(function(){
+  const disp=document.getElementById('breath-display');
+  const fill=document.getElementById('breath-fill');
+  const leg=document.getElementById('breath-legend');
+
+  const ALPHA=[
+    {g:'⌁',n:'whisper',r:[0,.5],d:'<0.5s'},
+    {g:'⌂',n:'sigh',   r:[.5,1], d:'0.5–1s'},
+    {g:'⌃',n:'breath', r:[1,1.6],d:'1–1.6s'},
+    {g:'⌇',n:'hold',   r:[1.6,2.4],d:'1.6–2.4s'},
+    {g:'⌈',n:'pause',  r:[2.4,3.2],d:'2.4–3.2s'},
+    {g:'⌉',n:'silence',r:[3.2,4.2],d:'3.2–4.2s'},
+    {g:'⌊',n:'void',   r:[4.2,5.5],d:'4.2–5.5s'},
+    {g:'⌋',n:'eternity',r:[5.5,99],d:'5.5s+'},
+  ];
+
+  ALPHA.forEach(a=>{
+    const el=document.createElement('div');
+    el.className='gl';
+    el.innerHTML=`<span class="gl-sym">${a.g}</span>${a.n}<br>${a.d}`;
+    leg.appendChild(el);
+  });
+
+  function glyphFor(ms){
+    const s=ms/1000;
+    for(const a of ALPHA)if(s>=a.r[0]&&s<a.r[1])return a.g;
+    return ALPHA[ALPHA.length-1].g;
+  }
+
+  let text='',holdStart=null,raf=null;
+  const MAX_HOLD=6500;
+
+  function meterLoop(){
+    if(holdStart===null)return;
+    const p=Math.min((Date.now()-holdStart)/MAX_HOLD*100,100);
+    fill.style.width=p+'%';
+    raf=requestAnimationFrame(meterLoop);
+  }
+
+  document.addEventListener('keydown',e=>{
+    if(e.code==='Space'&&holdStart===null&&!e.repeat){
+      holdStart=Date.now();
+      raf=requestAnimationFrame(meterLoop);
+      e.preventDefault();
+    }
+  });
+  document.addEventListener('keyup',e=>{
+    if(e.code==='Space'&&holdStart!==null){
+      const dur=Date.now()-holdStart;
+      text+=glyphFor(dur);
+      disp.textContent=text;
+      holdStart=null;
+      cancelAnimationFrame(raf);
+      fill.style.width='0%';
+      e.preventDefault();
+    }
+    if(e.code==='Backspace'){text=text.slice(0,-1);disp.textContent=text;}
+  });
+})();
+
+/* ══════════════════════════════════════════════════
+   5. GRAVITATIONAL WINDOWS
+══════════════════════════════════════════════════ */
+(function(){
+  const wa=document.getElementById('grav-a');
+  const wb=document.getElementById('grav-b');
+  const sa=document.getElementById('gs-a');
+  const sb=document.getElementById('gs-b');
+
+  function initPos(el){
+    const r=el.getBoundingClientRect();
+    el.style.left=r.left+'px';el.style.top=r.top+'px';
+    el.style.right='auto';el.style.bottom='auto';
+  }
+  initPos(wa);initPos(wb);
+
+  const state={
+    a:{lk:false,vx:.12,vy:.06},
+    b:{lk:false,vx:-.1,vy:-.07}
+  };
+  let mx=innerWidth/2,my=innerHeight/2;
+  document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+
+  [[wa,'a',sa],[wb,'b',sb]].forEach(([win,k,st])=>{
+    win.addEventListener('dblclick',e=>{
+      if(e.target.closest('.wt'))return;
+      state[k].lk=!state[k].lk;
+      win.classList.toggle('locked',state[k].lk);
+      st.textContent=state[k].lk?'locked in orbit':'drifting';
+    });
+  });
+
+  function ctr(el){const r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};}
+  function clamp(el,x,y){
+    const w=el.offsetWidth,h=el.offsetHeight;
+    return{x:Math.max(0,Math.min(x,innerWidth-w)),
+           y:Math.max(30,Math.min(y,innerHeight-h-28))};
+  }
+  function setPos(el,x,y){el.style.left=x+'px';el.style.top=y+'px';}
+
+  const DAMP=0.94,MAXV=1.8,REPEL=180,ATTRACT_D=380,F=0.28;
+
+  function loop(){
+    const ca=ctr(wa),cb=ctr(wb);
+    const dx=cb.x-ca.x,dy=cb.y-ca.y;
+    const d=Math.hypot(dx,dy)||1;
+    const midX=(ca.x+cb.x)/2,midY=(ca.y+cb.y)/2;
+    const md=Math.hypot(mx-midX,my-midY);
+
+    ['a','b'].forEach(k=>{
+      if(state[k].lk)return;
+      const el=k==='a'?wa:wb;
+      const sign=k==='a'?-1:1;
+      let ax=(Math.random()-.5)*.018,ay=(Math.random()-.5)*.018;
+      const f=F/(d*.08+1);
+      if(md<REPEL){ax+=sign*(dx/d)*f*1.6;ay+=sign*(dy/d)*f*1.6;}
+      else if(d>ATTRACT_D){ax-=sign*(dx/d)*f*.4;ay-=sign*(dy/d)*f*.4;}
+      state[k].vx=(state[k].vx+ax)*DAMP;
+      state[k].vy=(state[k].vy+ay)*DAMP;
+      state[k].vx=Math.max(-MAXV,Math.min(MAXV,state[k].vx));
+      state[k].vy=Math.max(-MAXV,Math.min(MAXV,state[k].vy));
+      const r=el.getBoundingClientRect();
+      const np=clamp(el,r.left+state[k].vx,r.top+state[k].vy);
+      setPos(el,np.x,np.y);
+      if(np.x<=0||np.x>=innerWidth-el.offsetWidth)state[k].vx*=-.8;
+      if(np.y<=30||np.y>=innerHeight-el.offsetHeight-28)state[k].vy*=-.8;
+    });
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+/* ══════════════════════════════════════════════════
+   6. INTRUSIVE THOUGHTS
+══════════════════════════════════════════════════ */
+(function(){
+  const MSGS=[
+    'did you save?','someone is watching','this was a mistake',
+    'you left something open','the last version was better',
+    'have you eaten?','time is not real',
+    'what if you close the wrong tab','the backup failed silently',
+    'remember what you forgot','is it still running?',
+    'you meant to do that differently','the error is downstream',
+    'your settings will not persist','something is listening',
+    'when did you last blink','the process never stopped',
+    'you were supposed to do something else','the archive is corrupted',
+    'you are being observed','nothing is saved','it will happen again',
+  ];
+
+  function spawn(){
+    const el=document.createElement('div');
+    el.className='thought';
+    el.textContent=MSGS[Math.random()*MSGS.length|0];
+    const x=Math.random()*(innerWidth-220);
+    const y=Math.random()*(innerHeight-80);
+    const ang=(Math.random()-.5)*28;
+    el.style.cssText=`left:${x}px;top:${y}px;transform:rotate(${ang}deg);opacity:0;`;
+    document.body.appendChild(el);
+
+    requestAnimationFrame(()=>{
+      el.style.transition='opacity 2.5s';el.style.opacity=1;
+    });
+    const dx=(Math.random()-.5)*50,dy=(Math.random()-.5)*25;
+    setTimeout(()=>{
+      el.style.transition='opacity 2.5s,left 18s linear,top 18s linear';
+      el.style.left=(x+dx)+'px';el.style.top=(y+dy)+'px';
+    },200);
+
+    let auto=setTimeout(()=>dismiss(el),11000+Math.random()*6000);
+    let hover=null;
+    el.addEventListener('mouseenter',()=>{
+      hover=setTimeout(()=>dismiss(el),2000);
+      el.style.color='rgba(255,180,0,.8)';
+    });
+    el.addEventListener('mouseleave',()=>{clearTimeout(hover);el.style.color='';});
+
+    function dismiss(e){
+      clearTimeout(auto);clearTimeout(hover);
+      e.classList.add('gone');e.style.opacity=0;
+      setTimeout(()=>e.remove(),1300);
+    }
+  }
+
+  spawn();setInterval(spawn,3800);
+})();
+
+/* ══════════════════════════════════════════════════
+   7. SHUTDOWN CEREMONY
+══════════════════════════════════════════════════ */
+(function(){
+  const btn=document.getElementById('power-btn');
+  const ov=document.getElementById('sdover');
+  const dot=document.getElementById('sdot');
+  let running=false;
+
+  btn.addEventListener('click',()=>{
+    if(running)return;running=true;
+    const wins=[...document.querySelectorAll('.os-window')];
+
+    ov.style.display='block';
+    ov.style.background='transparent';
+    ov.style.transition='background 1.5s';
+    ov.style.pointerEvents='all';
+    requestAnimationFrame(()=>{ov.style.background='rgba(0,0,0,.25)';});
+
+    wins.forEach((w,i)=>{
+      setTimeout(()=>{
+        w.style.transition='transform 1.1s cubic-bezier(.4,0,.6,1),opacity 1.3s';
+        w.style.transformOrigin='center 80%';
+        w.style.transform='scaleY(.92) translateY(4px)';
+        w.style.opacity='.25';
+        setTimeout(()=>{
+          const ang=(Math.random()*16-8).toFixed(1);
+          w.style.transform=`scale(0) rotate(${ang}deg)`;
+          w.style.opacity='0';
+        },700);
+      },i*280);
+    });
+
+    const blackAt=wins.length*280+1200;
+    setTimeout(()=>{
+      ov.style.transition='background 2.2s';
+      ov.style.background='rgba(0,0,0,1)';
+      ['sbar','os-logo','power-btn'].forEach(id=>{
+        const el=document.getElementById(id);
+        el.style.transition='opacity 1.8s';el.style.opacity=0;
+      });
+      // Clear intrusive thoughts
+      document.querySelectorAll('.thought').forEach(t=>{t.style.opacity=0;});
+    },blackAt);
+
+    setTimeout(()=>{
+      dot.style.display='block';dot.style.opacity=1;
+      dot.style.transition='opacity 3s,box-shadow 1s';
+      dot.style.boxShadow='0 0 18px 4px white';
+      setTimeout(()=>{dot.style.opacity=0;},800);
+    },blackAt+2200);
+  });
+})();
+</script>
+</body>
+</html>
